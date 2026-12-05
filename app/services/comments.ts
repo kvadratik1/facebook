@@ -189,5 +189,5 @@ export async function addComment({ postId, userId, text }: {
   `);
   const comment = result.rows[0];
   if (!comment) throw new Error("Could not create comment.");
-  return { ...comment, createdAt: new Date(comment.createdAt) };
+  return { ...comment, parentCommentId: null, createdAt: new Date(comment.createdAt) };
 }

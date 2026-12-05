@@ -85,6 +85,13 @@
       "when": 1795862937875,
       "tag": "0011_add_post_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796470488227,
+      "tag": "0012_add_comment_replies",
+      "breakpoints": true
     }
   ]
 }

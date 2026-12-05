@@ -9,6 +9,8 @@ import {
   timestamp,
   index,
   check,
+  foreignKey,
+  unique,
 } from "drizzle-orm/pg-core";
 
 import { relations, sql } from "drizzle-orm";
@@ -56,15 +58,29 @@ export const comments = pgTable(
     postId: integer("post_id")
       .notNull()
       .references(() => posts.id, { onDelete: "cascade" }),
+    parentCommentId: integer("parent_comment_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
+    unique("comments_post_id_id_unique").on(table.postId, table.id),
+    foreignKey({
+      name: "comments_parent_on_same_post_fk",
+      columns: [table.postId, table.parentCommentId],
+      foreignColumns: [table.postId, table.id],
+    }),
+    check("comments_no_self_parent", sql`${table.parentCommentId} <> ${table.id}`),
     index("comments_post_id_created_at_id_idx").on(
       table.postId,
       table.createdAt,
       table.id
+    ),
+    index("comments_post_parent_created_at_id_idx").on(
+      table.postId,
+      table.parentCommentId,
+      table.createdAt,
+      table.id,
     ),
   ]
 );

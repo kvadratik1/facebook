@@ -41,6 +41,7 @@ test('comment SQL: pagination, foreign keys, atomicity and concurrent submission
       id serial primary key, text text not null,
       user_id uuid not null references users(id),
       post_id integer not null references posts(id) on delete cascade,
+      parent_comment_id integer,
       created_at timestamptz not null default now()
     )`;
     const schema = loadTypescript('db/schema.ts');
