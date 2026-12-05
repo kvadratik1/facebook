@@ -68,8 +68,55 @@
   line-height: 1.65;
 }
 
+.feedNav {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.feedNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  color: #69665e;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.feedNav a:hover,
+.feedNav a[aria-current="page"] {
+  color: #344b3d;
+}
+
+.feedNav a[aria-current="page"] {
+  border-bottom-color: currentColor;
+}
+
+.feedNav a:focus-visible {
+  outline: 2px solid #344b3d;
+  outline-offset: 3px;
+}
+
 .posts {
   margin-top: 56px;
+}
+
+.feedNav + .posts {
+  margin-top: 32px;
+}
+
+.emptyFeed {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 24px 0;
+  color: #69665e;
+  font-size: 14px;
 }
 
 .sectionHeading {

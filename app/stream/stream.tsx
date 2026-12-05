@@ -52,19 +52,43 @@ function FeedPost({ post }: { post: Post }) {
   );
 }
 
-export default function Stream({ posts }: { posts: Post[] }) {
+export default function Stream({ posts, feed, signedIn }: {
+  posts: Post[];
+  feed: "all" | "following";
+  signedIn: boolean;
+}) {
+  const following = feed === "following";
+
   return (
     <div className={styles.page}>
       <main className={styles.main}>
         <section className={styles.intro}>
           <p className={styles.eyebrow}>Shared thoughts</p>
-          <h1>What’s on your mind?</h1>
+          <h1>{following ? "Your feed" : "What’s on your mind?"}</h1>
           <p>
-            Write something down, or take a quiet look through recent posts.
+            {following
+              ? "Posts from people you follow."
+              : "Write something down, or take a quiet look through recent posts."}
           </p>
         </section>
 
-        <CreatePost />
+        {signedIn && (
+          <nav className={styles.feedNav} aria-label="Stream feeds">
+            <Link href="/stream" aria-current={!following ? "page" : undefined} scroll={false}>
+              All posts
+            </Link>
+            <Link
+              href="/stream?feed=following"
+              aria-current={following ? "page" : undefined}
+              prefetch={false}
+              scroll={false}
+            >
+              Following
+            </Link>
+          </nav>
+        )}
+
+        {!following && <CreatePost />}
 
         <section className={styles.posts} aria-label="Recent posts">
           <div className={styles.sectionHeading}>
@@ -74,6 +98,14 @@ export default function Stream({ posts }: { posts: Post[] }) {
           {posts.map((post) => (
             <FeedPost post={post} key={post.id} />
           ))}
+          {following && posts.length === 0 && (
+            <div className={styles.emptyFeed}>
+              <p>No posts from people you follow yet.</p>
+              <Link href="/users" className={styles.postLink}>
+                Browse People <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          )}
         </section>
       </main>
 
