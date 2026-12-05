@@ -9,7 +9,18 @@ import styles from "./navbar.module.css";
 export default function NavBar() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
-  const name = session?.user?.name || session?.user?.email || "Your account";
+  const user = session?.user;
+  const name = user?.name || user?.email || "Your account";
+  const accountIdentity = (
+    <>
+      <Avatar src={user?.image} name={name} className={styles.avatar} />
+      <span className={styles.identity}>
+        <span>Signed in as</span>
+        <strong>{name}</strong>
+        {user?.email && <small>@{user.email}</small>}
+      </span>
+    </>
+  );
 
   return (
     <header className={styles.header}>
@@ -22,8 +33,13 @@ export default function NavBar() {
         <div className={styles.account}>
           {status === "loading" ? <span className={styles.loading}>Loading account…</span> : session ? (
             <>
-              <Avatar src={session.user?.image} name={name} className={styles.avatar} />
-              <div className={styles.identity}><span>Signed in as</span><strong>{name}</strong>{session.user?.email && <small>@{session.user.email}</small>}</div>
+              {user?.id ? (
+                <Link href={`/users/${user.id}`} className={styles.accountIdentity} aria-label={`Open your profile, ${name}`}>
+                  {accountIdentity}
+                </Link>
+              ) : (
+                <div className={styles.accountIdentity}>{accountIdentity}</div>
+              )}
               <button className={styles.signOut} onClick={() => signOut({ callbackUrl: "/login" })}>Log out</button>
             </>
           ) : (

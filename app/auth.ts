@@ -53,8 +53,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user?.email) {
         const profile = await getDb().query.users.findFirst({
           where: eq(users.username, session.user.email),
-          columns: { avatarUrl: true },
+          columns: { id: true, avatarUrl: true },
         });
+        if (profile) session.user.id = profile.id;
         // Include the photo in the session response, not in the JWT cookie.
         session.user.image = profile?.avatarUrl ?? null;
       }
