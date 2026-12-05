@@ -18,6 +18,18 @@ export async function GET(
     return Response.json({ error: "Provide only one cursor." }, { status: 400, headers });
   }
   const cursor = query.get("cursor") ?? undefined;
+  const parentValues = query.getAll("parentCommentId");
+  const parentValue = parentValues[0];
+  const parentCommentId = parentValue === undefined ? undefined : Number(parentValue);
+  if (
+    parentValues.length > 1 ||
+    (parentCommentId !== undefined && (
+      !/^\d+$/.test(parentValue) || !Number.isSafeInteger(parentCommentId) ||
+      parentCommentId <= 0 || parentCommentId > 2147483647
+    ))
+  ) {
+    return Response.json({ error: "Invalid parent comment ID." }, { status: 400, headers });
+  }
 
   try {
     const post = await getPostById(postId);
@@ -26,7 +38,7 @@ export async function GET(
     }
 
     // Comments are public; authentication is required only when posting.
-    const batch = await getCommentBatch({ postId, cursor });
+    const batch = await getCommentBatch({ postId, cursor, parentCommentId });
     return Response.json(batch, { headers });
   } catch (error) {
     if (error instanceof InvalidCommentCursorError) {

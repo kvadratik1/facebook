@@ -31,7 +31,7 @@ test('public GET returns the first batch without requiring a session', async () 
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { comments: [], nextCursor: null });
-  assert.deepEqual(context.calls, [{ postId: 42, cursor: undefined }]);
+  assert.deepEqual(context.calls, [{ postId: 42, cursor: undefined, parentCommentId: undefined }]);
 });
 
 test('GET forwards the cursor and serializes dates as strings', async () => {
@@ -39,10 +39,26 @@ test('GET forwards the cursor and serializes dates as strings', async () => {
     comments: [{ id: 1, createdAt: new Date('2026-01-01T00:00:00Z') }], nextCursor: 'next-bookmark',
   } });
   const response = await context.get('42', '?cursor=bookmark');
-  assert.deepEqual(context.calls, [{ postId: 42, cursor: 'bookmark' }]);
+  assert.deepEqual(context.calls, [{ postId: 42, cursor: 'bookmark', parentCommentId: undefined }]);
   assert.deepEqual(await response.json(), {
     comments: [{ id: 1, createdAt: '2026-01-01T00:00:00.000Z' }], nextCursor: 'next-bookmark',
   });
+});
+
+test('GET forwards the parent ID and cursor when loading replies', async () => {
+  const context = setup();
+  const response = await context.get('42', '?parentCommentId=12&cursor=bookmark');
+  assert.equal(response.status, 200);
+  assert.deepEqual(context.calls, [{ postId: 42, cursor: 'bookmark', parentCommentId: 12 }]);
+});
+
+test('invalid and repeated parent IDs are rejected before fetching replies', async () => {
+  const context = setup();
+  for (const query of ['parentCommentId=', 'parentCommentId=0', 'parentCommentId=-1',
+    'parentCommentId=2147483648', 'parentCommentId=1e2', 'parentCommentId=1&parentCommentId=2']) {
+    assert.equal((await context.get('42', `?${query}`)).status, 400);
+  }
+  assert.deepEqual(context.calls, []);
 });
 
 test('invalid IDs and repeated cursors are rejected before fetching comments', async () => {

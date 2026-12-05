@@ -1,8 +1,13 @@
-import { and, count, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "../../db";
 import { comments, users, type Comment } from "../../db/schema";
 
-export type CommentWithAuthor = Comment & { author: string; authorAvatarUrl: string | null };
+export type CommentWithAuthor = Comment & {
+  author: string;
+  authorAvatarUrl: string | null;
+  hasReplies?: boolean;
+};
 
 export type CommentsPage = {
   comments: CommentWithAuthor[];
@@ -23,7 +28,7 @@ export type CommentBatch = {
   nextCursor: string | null;
 };
 
-type CommentCursor = { postId: number; id: number; createdAt: string };
+type CommentCursor = { postId: number; parentCommentId?: number; id: number; createdAt: string };
 
 export class InvalidCommentCursorError extends Error {
   constructor() {
@@ -31,14 +36,14 @@ export class InvalidCommentCursorError extends Error {
   }
 }
 
-function readCursor(value: string, postId: number): CommentCursor {
+function readCursor(value: string, postId: number, parentCommentId?: number): CommentCursor {
   try {
     if (typeof value !== "string" || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) {
       throw new Error();
     }
     const cursor = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
     if (
-      !cursor || cursor.postId !== postId ||
+      !cursor || cursor.postId !== postId || cursor.parentCommentId !== parentCommentId ||
       !Number.isSafeInteger(cursor.id) || cursor.id <= 0 || cursor.id > 2147483647 ||
       typeof cursor.createdAt !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(cursor.createdAt) ||
@@ -52,18 +57,27 @@ function readCursor(value: string, postId: number): CommentCursor {
   }
 }
 
-export async function getCommentBatch({ postId, cursor }: {
+export async function getCommentBatch({ postId, cursor, parentCommentId }: {
   postId: number;
   cursor?: string;
+  parentCommentId?: number;
 }): Promise<CommentBatch> {
   validatePostId(postId);
-  const bookmark = cursor === undefined ? null : readCursor(cursor, postId);
+  const bookmark = cursor === undefined ? null : readCursor(cursor, postId, parentCommentId);
   const batchSize = 10;
+  const isReplyThread = parentCommentId !== undefined;
+  const order = isReplyThread ? asc : desc;
+  const cursorDirection = isReplyThread ? sql`>` : sql`<`;
+  const reply = alias(comments, "reply");
 
   const rows = await getDb().select({
     ...getTableColumns(comments),
     author: users.name,
     authorAvatarUrl: users.avatarUrl,
+    hasReplies: isReplyThread ? sql<boolean>`false` : sql<boolean>`exists (
+      select 1 from ${comments} as "reply"
+      where ${reply.postId} = ${comments.postId} and ${reply.parentCommentId} = ${comments.id}
+    )`,
     // Keep all six fractional digits for the cursor; JS Date only keeps three.
     cursorTimestamp: sql<string>`to_char(${comments.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
   })
@@ -71,11 +85,12 @@ export async function getCommentBatch({ postId, cursor }: {
     .innerJoin(users, eq(comments.userId, users.id))
     .where(and(
       eq(comments.postId, postId),
+      isReplyThread ? eq(comments.parentCommentId, parentCommentId) : isNull(comments.parentCommentId),
       bookmark
-        ? sql`(${comments.createdAt}, ${comments.id}) < (${bookmark.createdAt}::timestamptz, ${bookmark.id}::integer)`
+        ? sql`(${comments.createdAt}, ${comments.id}) ${cursorDirection} (${bookmark.createdAt}::timestamptz, ${bookmark.id}::integer)`
         : undefined,
     ))
-    .orderBy(desc(comments.createdAt), desc(comments.id))
+    .orderBy(order(comments.createdAt), order(comments.id))
     .limit(batchSize + 1);
 
   const visibleRows = rows.slice(0, batchSize);
@@ -84,6 +99,7 @@ export async function getCommentBatch({ postId, cursor }: {
   const nextCursor = hasMore && lastComment
     ? Buffer.from(JSON.stringify({
         postId,
+        parentCommentId,
         id: lastComment.id,
         createdAt: lastComment.cursorTimestamp,
       } satisfies CommentCursor)).toString("base64url")
