@@ -23,7 +23,7 @@ export const getPosts = async (
 
   const result = await db.query.posts.findMany({
     where: followedAuthors ? inArray(posts.userId, followedAuthors) : undefined,
-    orderBy: followedAuthors ? [desc(posts.id)] : undefined,
+    orderBy: [desc(posts.id)],
     with: { user: { columns: { name: true, avatarUrl: true } } },
     extras: { likedByUser: likedByUser(userId) },
   });
