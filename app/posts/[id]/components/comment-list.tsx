@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "../../../components/avatar";
 import type { CommentBatch, CommentWithAuthor } from "../../../services/comments";
+import CommentForm from "./comment-form";
 import styles from "./comments.module.css";
 
 type CommentBatchJson = Omit<CommentBatch, "comments"> & {
@@ -42,13 +43,24 @@ function CommentItem({ comment, children }: { comment: CommentWithAuthor; childr
   );
 }
 
-function ReplyThread({ postId, parentCommentId }: { postId: number; parentCommentId: number }) {
+function ReplyThread({ postId, parentCommentId, hasReplies, signedIn, onReplyPosted }: {
+  postId: number;
+  parentCommentId: number;
+  hasReplies: boolean;
+  signedIn: boolean;
+  onReplyPosted: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [batch, setBatch] = useState<CommentBatch | null>(null);
+  const [postedReplies, setPostedReplies] = useState<CommentWithAuthor[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const inFlight = useRef(false);
   const threadId = `comment-replies-${parentCommentId}`;
+  const formId = `${threadId}-form`;
+  const replies = uniqueComments([...(batch?.comments ?? []), ...postedReplies]);
+  const canLoadEarlier = !batch && hasReplies && !loading;
 
   async function loadReplies(cursor?: string) {
     if (inFlight.current) return;
@@ -77,24 +89,45 @@ function ReplyThread({ postId, parentCommentId }: { postId: number; parentCommen
     if (!expanded && !batch) void loadReplies();
   }
 
+  function addReply(reply: CommentWithAuthor) {
+    setPostedReplies(current => uniqueComments([...current, reply]));
+    setExpanded(true);
+    onReplyPosted();
+  }
+
   return (
     <div className={styles.replyThread}>
-      <button className={styles.replyButton} type="button" aria-expanded={expanded}
-        aria-controls={threadId} onClick={toggleReplies}>
-        {expanded ? "Hide replies" : "View replies"}
-      </button>
+      <div className={styles.replyActions}>
+        <button className={styles.replyButton} type="button" aria-expanded={composing}
+          aria-controls={formId} onClick={() => setComposing(current => !current)}>
+          {composing ? "Cancel reply" : "Reply"}
+        </button>
+        {(hasReplies || replies.length > 0) && (
+          <button className={styles.replyButton} type="button" aria-expanded={expanded}
+            aria-controls={threadId} onClick={toggleReplies}>
+            {expanded ? "Hide replies" : "View replies"}
+          </button>
+        )}
+      </div>
+      <div id={formId} hidden={!composing}>
+        {composing && (signedIn ? (
+          <CommentForm postId={postId} parentCommentId={parentCommentId} onCommentPosted={addReply} />
+        ) : (
+          <p className={styles.login}><Link href="/login">Log in</Link> to reply.</p>
+        ))}
+      </div>
       <div id={threadId} hidden={!expanded}>
-        {batch && (batch.comments.length > 0 ? (
+        {replies.length > 0 ? (
           <ul className={styles.replyList} role="list">
-            {batch.comments.map(reply => <CommentItem key={reply.id} comment={reply} />)}
+            {replies.map(reply => <CommentItem key={reply.id} comment={reply} />)}
           </ul>
-        ) : <p className={styles.status}>No replies yet.</p>)}
+        ) : batch && <p className={styles.status}>No replies yet.</p>}
         {loading && <p className={styles.status} role="status">Loading replies…</p>}
         {error && <p className={styles.error} role="alert">Could not load replies.</p>}
-        {(error || batch?.nextCursor) && (
+        {(error || canLoadEarlier || batch?.nextCursor) && (
           <button className={styles.replyButton} type="button" disabled={loading}
             onClick={() => void loadReplies(batch?.nextCursor ?? undefined)}>
-            {error ? "Retry loading replies" : "Load more replies"}
+            {error ? "Retry loading replies" : canLoadEarlier ? "View earlier replies" : "Load more replies"}
           </button>
         )}
       </div>
@@ -102,10 +135,12 @@ function ReplyThread({ postId, parentCommentId }: { postId: number; parentCommen
   );
 }
 
-export default function CommentList({ initialBatch, newComments, postId }: {
+export default function CommentList({ initialBatch, newComments, postId, signedIn, onReplyPosted }: {
   initialBatch: CommentBatch;
   newComments: CommentWithAuthor[];
   postId: number;
+  signedIn: boolean;
+  onReplyPosted: () => void;
 }) {
   const [loadedComments, setComments] = useState(initialBatch.comments);
   const comments = uniqueComments([...newComments, ...loadedComments]);
@@ -147,7 +182,8 @@ export default function CommentList({ initialBatch, newComments, postId }: {
         <ul className={styles.list}>
           {comments.map(comment => (
             <CommentItem key={comment.id} comment={comment}>
-              {comment.hasReplies && <ReplyThread postId={postId} parentCommentId={comment.id} />}
+              <ReplyThread postId={postId} parentCommentId={comment.id} hasReplies={Boolean(comment.hasReplies)}
+                signedIn={signedIn} onReplyPosted={onReplyPosted} />
             </CommentItem>
           ))}
         </ul>

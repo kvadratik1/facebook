@@ -13,22 +13,23 @@ export default function CommentSection({
   postId,
   initialBatch,
   initialCount,
-  signedInUser,
+  signedIn,
 }: {
   postId: number;
   initialBatch: CommentBatch;
   initialCount: number;
-  signedInUser: { name: string; avatarUrl: string | null; id: string } | null;
+  signedIn: boolean;
 }) {
   const [count, setCount] = useState(initialCount);
   const [newComments, setNewComments] = useState<CommentWithAuthor[]>([]);
+  const incrementCount = useCallback(() => setCount(value => value + 1), []);
   const addComment = useCallback((comment: CommentWithAuthor) => {
     setNewComments((current) => [
-      { ...comment, createdAt: new Date(comment.createdAt) },
+      comment,
       ...current.filter((item) => item.id !== comment.id),
     ]);
-    setCount((value) => value + 1);
-  }, []);
+    incrementCount();
+  }, [incrementCount]);
 
   return (
     <section
@@ -40,10 +41,9 @@ export default function CommentSection({
         <h2 id="comments-heading">Comments ({count})</h2>
         <span>Newest first</span>
       </div>
-      {signedInUser ? (
+      {signedIn ? (
         <CommentForm
           postId={postId}
-          author={signedInUser}
           onCommentPosted={addComment}
         />
       ) : (
@@ -55,6 +55,8 @@ export default function CommentSection({
         initialBatch={initialBatch}
         newComments={newComments}
         postId={postId}
+        signedIn={signedIn}
+        onReplyPosted={incrementCount}
       />
     </section>
   );

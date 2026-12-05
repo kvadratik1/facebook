@@ -1,15 +1,17 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { createComment } from "../../../actions/comments";
 import type { CommentWithAuthor } from "../../../services/comments";
 import styles from "./comments.module.css";
 
-export default function CommentForm({ postId, author, onCommentPosted }: {
+export default function CommentForm({ postId, parentCommentId, onCommentPosted }: {
   postId: number;
-  author: { id: string; name: string; avatarUrl: string | null };
+  parentCommentId?: number;
   onCommentPosted: (comment: CommentWithAuthor) => void;
 }) {
+  const id = useId();
+  const isReply = parentCommentId !== undefined;
   const [text, setText] = useState("");
   const [state, action, pending] = useActionState(
     async (previous: { error: string; success: boolean }, data: FormData) => {
@@ -19,8 +21,6 @@ export default function CommentForm({ postId, author, onCommentPosted }: {
         if (result.comment) onCommentPosted({
           ...result.comment,
           createdAt: new Date(result.comment.createdAt),
-          author: author.name,
-          authorAvatarUrl: author.avatarUrl,
         });
       }
       return result;
@@ -31,18 +31,19 @@ export default function CommentForm({ postId, author, onCommentPosted }: {
   return (
     <form action={action} className={styles.form} aria-busy={pending}>
       <input type="hidden" name="postId" value={postId} />
-      <label htmlFor="comment-text">Add a comment</label>
-      <textarea id="comment-text" name="text" rows={3} required maxLength={1000}
+      {isReply && <input type="hidden" name="parentCommentId" value={parentCommentId} />}
+      <label htmlFor={`${id}-text`}>{isReply ? "Write a reply" : "Add a comment"}</label>
+      <textarea id={`${id}-text`} name="text" rows={3} required maxLength={1000}
         value={text} onChange={event => setText(event.target.value)} disabled={pending}
-        placeholder="Join the conversation…" aria-describedby="comment-count comment-status" />
+        placeholder={isReply ? undefined : "Join the conversation…"} aria-describedby={`${id}-count ${id}-status`} />
       <div className={styles.controls}>
-        <span id="comment-count">{text.length}/1,000 characters</span>
+        <span id={`${id}-count`}>{text.length}/1,000 characters</span>
         <button type="submit" disabled={pending || !text.trim()}>
-          {pending ? "Posting…" : "Post comment"}
+          {pending ? "Posting…" : isReply ? "Post reply" : "Post comment"}
         </button>
       </div>
-      <p id="comment-status" role="status" className={state.error ? styles.error : styles.status}>
-        {pending ? "" : state.error || (state.success ? "Comment posted." : "")}
+      <p id={`${id}-status`} role="status" className={state.error ? styles.error : styles.status}>
+        {pending ? "" : state.error || (state.success ? (isReply ? "Reply posted." : "Comment posted.") : "")}
       </p>
     </form>
   );

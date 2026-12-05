@@ -22,6 +22,8 @@
 .meta time { color: #76736b; font-size: 12px; }
 .text { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: 14px; }
 .replyThread { margin-top: 8px; }
+.replyActions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.replyThread .form { margin-top: 12px; }
 .replyButton { min-height: 36px; background: none; color: #344b3d; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .replyButton:disabled { opacity: .6; cursor: wait; }
 .replyList { list-style: none; margin: 4px 0 0; border-left: 1px solid #dedbd2; padding: 0 0 0 12px; }

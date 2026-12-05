@@ -59,7 +59,7 @@ export default async function PostPage({
         </div>
       </article>
       <CommentSection postId={postId} initialBatch={commentBatch} initialCount={commentCount}
-        signedInUser={user ? { id: user.id, name: user.name, avatarUrl: user.avatarUrl } : null} />
+        signedIn={Boolean(user)} />
     </main>
   );
 }
