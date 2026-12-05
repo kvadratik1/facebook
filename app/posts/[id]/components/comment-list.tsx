@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "../../../components/avatar";
 import type { CommentBatch, CommentWithAuthor } from "../../../services/comments";
 import styles from "./comments.module.css";
@@ -12,6 +12,94 @@ type CommentBatchJson = Omit<CommentBatch, "comments"> & {
 
 function uniqueComments(comments: CommentWithAuthor[]) {
   return [...new Map(comments.map(comment => [comment.id, comment])).values()];
+}
+
+async function fetchCommentBatch(postId: number, params: URLSearchParams): Promise<CommentBatch> {
+  const response = await fetch(`/api/posts/${postId}/comments?${params}`);
+  if (!response.ok) throw new Error("Could not load comments.");
+  const batch: CommentBatchJson = await response.json();
+  return {
+    ...batch,
+    comments: batch.comments.map(comment => ({ ...comment, createdAt: new Date(comment.createdAt) })),
+  };
+}
+
+function CommentItem({ comment, children }: { comment: CommentWithAuthor; children?: ReactNode }) {
+  return (
+    <li className={styles.comment}>
+      <Avatar src={comment.authorAvatarUrl} name={comment.author} className={styles.avatar} />
+      <div className={styles.content}>
+        <div className={styles.meta}>
+          <Link href={`/users/${comment.userId}`}>{comment.author}</Link>
+          <time dateTime={comment.createdAt.toISOString()}>
+            {comment.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+          </time>
+        </div>
+        <p className={styles.text}>{comment.text}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function ReplyThread({ postId, parentCommentId }: { postId: number; parentCommentId: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const [batch, setBatch] = useState<CommentBatch | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const inFlight = useRef(false);
+  const threadId = `comment-replies-${parentCommentId}`;
+
+  async function loadReplies(cursor?: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLoading(true);
+    setError(false);
+
+    try {
+      const params = new URLSearchParams({ parentCommentId: String(parentCommentId) });
+      if (cursor) params.set("cursor", cursor);
+      const next = await fetchCommentBatch(postId, params);
+      setBatch(current => ({
+        comments: uniqueComments([...(current?.comments ?? []), ...next.comments]),
+        nextCursor: next.nextCursor,
+      }));
+    } catch {
+      setError(true);
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+    }
+  }
+
+  function toggleReplies() {
+    setExpanded(!expanded);
+    if (!expanded && !batch) void loadReplies();
+  }
+
+  return (
+    <div className={styles.replyThread}>
+      <button className={styles.replyButton} type="button" aria-expanded={expanded}
+        aria-controls={threadId} onClick={toggleReplies}>
+        {expanded ? "Hide replies" : "View replies"}
+      </button>
+      <div id={threadId} hidden={!expanded}>
+        {batch && (batch.comments.length > 0 ? (
+          <ul className={styles.replyList} role="list">
+            {batch.comments.map(reply => <CommentItem key={reply.id} comment={reply} />)}
+          </ul>
+        ) : <p className={styles.status}>No replies yet.</p>)}
+        {loading && <p className={styles.status} role="status">Loading replies…</p>}
+        {error && <p className={styles.error} role="alert">Could not load replies.</p>}
+        {(error || batch?.nextCursor) && (
+          <button className={styles.replyButton} type="button" disabled={loading}
+            onClick={() => void loadReplies(batch?.nextCursor ?? undefined)}>
+            {error ? "Retry loading replies" : "Load more replies"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function CommentList({ initialBatch, newComments, postId }: {
@@ -32,15 +120,8 @@ export default function CommentList({ initialBatch, newComments, postId }: {
     inFlight.current = true;
     setLoading(true);
     try {
-      const response = await fetch(`/api/posts/${postId}/comments?cursor=${encodeURIComponent(cursor)}`);
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not load comments.");
-      const batch = result as CommentBatchJson;
-      const olderComments = batch.comments.map(comment => ({
-        ...comment,
-        createdAt: new Date(comment.createdAt),
-      }));
-      setComments(current => uniqueComments([...current, ...olderComments]));
+      const batch = await fetchCommentBatch(postId, new URLSearchParams({ cursor }));
+      setComments(current => uniqueComments([...current, ...batch.comments]));
       setCursor(batch.nextCursor);
       setError("");
     } catch {
@@ -65,18 +146,9 @@ export default function CommentList({ initialBatch, newComments, postId }: {
       {comments.length === 0 ? <p className={styles.empty}>No comments yet. Start the conversation.</p> : (
         <ul className={styles.list}>
           {comments.map(comment => (
-            <li key={comment.id} className={styles.comment}>
-              <Avatar src={comment.authorAvatarUrl} name={comment.author} className={styles.avatar} />
-              <div className={styles.content}>
-                <div className={styles.meta}>
-                  <Link href={`/users/${comment.userId}`}>{comment.author}</Link>
-                  <time dateTime={comment.createdAt.toISOString()}>
-                    {comment.createdAt.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
-                  </time>
-                </div>
-                <p className={styles.text}>{comment.text}</p>
-              </div>
-            </li>
+            <CommentItem key={comment.id} comment={comment}>
+              {comment.hasReplies && <ReplyThread postId={postId} parentCommentId={comment.id} />}
+            </CommentItem>
           ))}
         </ul>
       )}
