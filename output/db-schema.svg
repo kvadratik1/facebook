@@ -1,0 +1,304 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="1000" viewBox="0 0 1450 1000" role="img" aria-labelledby="title description">
+  <title id="title">Posts database schema</title>
+  <desc id="description">Entity relationship diagram for users, posts, comments, likes, and follows. Connectors run from a referenced parent to its child records, with one parent and zero or more children. Dashed connectors indicate ON DELETE CASCADE.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#54718b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="cascade-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#187663" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #182b3a; }
+      .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+      .title { font-size: 39px; font-weight: 700; letter-spacing: -0.8px; }
+      .subtitle { font-size: 15px; fill: #4b6274; }
+      .tag { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #304d67; }
+      .table-name { font-size: 21px; font-weight: 700; fill: #fff; }
+      .column-head { font-size: 10px; font-weight: 700; letter-spacing: 0.8px; fill: #4b6274; }
+      .field { font-size: 12px; font-weight: 600; }
+      .type { font-size: 12px; fill: #4b6274; }
+      .key { font-size: 11px; font-weight: 700; fill: #23597b; }
+      .nullability { font-size: 11px; fill: #526b7c; }
+      .note { font-size: 11px; fill: #415b6d; }
+      .edge { stroke: #54718b; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrow); }
+      .cascade { stroke: #187663; stroke-dasharray: 5 5; marker-end: url(#cascade-arrow); }
+      .edge-label { font-size: 12px; font-weight: 600; fill: #304d67; }
+      .legend { font-size: 12px; fill: #415b6d; }
+    </style>
+  </defs>
+  <rect width="1450" height="1000" fill="#f3f6f8"/>
+  <text x="52" y="70" class="title">Posts database schema</text>
+  <text x="53" y="99" class="subtitle">Tables, constraints, and foreign-key relationships</text>
+  <rect x="1179" y="47" width="219" height="34" rx="17" fill="#e4ecf3"/>
+  <text x="1288.5" y="69" text-anchor="middle" class="tag">POSTGRESQL · DRIZZLE ORM</text>
+  <path d="M52 122H1398" stroke="#cdd9e2"/>
+  <g aria-label="Foreign-key relationships">
+    <path class="edge" d="M442 506H958Q972 506 972 520V685Q972 699 986 699H1008"><title>users.id → posts.user_id</title></path>
+    <path class="edge" d="M442 395H468Q482 395 482 381V274Q482 260 496 260H530"><title>users.id → likes.user_id</title></path>
+    <path class="edge cascade" d="M1008 395H980Q966 395 966 381V250Q966 236 952 236H920"><title>posts.id → likes.post_id, ON DELETE CASCADE</title></path>
+    <path class="edge" d="M442 580H468Q482 580 482 594V804Q482 818 496 818H530"><title>users.id → comments.user_id</title></path>
+    <path class="edge cascade" d="M1068 745V828Q1068 842 1054 842H920"><title>posts.id → comments.post_id, ON DELETE CASCADE</title></path>
+    <path class="edge cascade" d="M150 673V751"><title>users.id → follows.follower_id, ON DELETE CASCADE</title></path>
+    <path class="edge cascade" d="M344 673V751"><title>users.id → follows.following_id, ON DELETE CASCADE</title></path>
+    <rect x="660" y="480" width="130" height="21" rx="10" fill="#e4ecf3"/>
+    <text x="725" y="495" text-anchor="middle" class="edge-label mono">posts.user_id</text>
+    <rect x="92" y="699" width="116" height="24" rx="12" fill="#e2eee9"/>
+    <text x="150" y="715" text-anchor="middle" class="edge-label mono">follower_id</text>
+    <rect x="286" y="699" width="116" height="24" rx="12" fill="#e2eee9"/>
+    <text x="344" y="715" text-anchor="middle" class="edge-label mono">following_id</text>
+  </g>
+  <g id="users" transform="translate(52 345)" aria-label="users table">
+    <rect width="390" height="328" rx="11" fill="#fff"/>
+    <path d="M11 0H379a11 11 0 0 1 11 11V48H0V11A11 11 0 0 1 11 0Z" fill="#19354c"/>
+    <text x="18" y="31" class="table-name mono">users</text>
+    <path d="M0 48H390V78H0Z" fill="#e9eff4"/>
+    <text x="18" y="67" class="column-head">COLUMN</text>
+    <text x="184" y="67" class="column-head">TYPE</text>
+    <text x="284" y="67" class="column-head">KEY</text>
+    <text x="339" y="67" class="column-head">NULL?</text>
+    <g data-column="id">
+      <text x="18" y="94" class="field mono">id</text>
+      <text x="184" y="94" class="type mono">uuid</text>
+      <text x="284" y="94" class="key mono">PK</text>
+      <text x="339" y="94" class="nullability mono">No</text>
+    </g>
+    <g data-column="username">
+      <rect y="102" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="118" class="field mono">username</text>
+      <text x="184" y="118" class="type mono">text</text>
+      <text x="284" y="118" class="key mono">UQ</text>
+      <text x="339" y="118" class="nullability mono">No</text>
+    </g>
+    <g data-column="name">
+      <text x="18" y="142" class="field mono">name</text>
+      <text x="184" y="142" class="type mono">text</text>
+      <text x="339" y="142" class="nullability mono">No</text>
+    </g>
+    <g data-column="password_hash">
+      <rect y="150" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="166" class="field mono">password_hash</text>
+      <text x="184" y="166" class="type mono">text</text>
+      <text x="339" y="166" class="nullability mono">No</text>
+    </g>
+    <g data-column="bio">
+      <text x="18" y="190" class="field mono">bio</text>
+      <text x="184" y="190" class="type mono">varchar(160)</text>
+      <text x="339" y="190" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="avatar_url">
+      <rect y="198" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="214" class="field mono">avatar_url</text>
+      <text x="184" y="214" class="type mono">text</text>
+      <text x="339" y="214" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="cover_image_url">
+      <text x="18" y="238" class="field mono">cover_image_url</text>
+      <text x="184" y="238" class="type mono">text</text>
+      <text x="339" y="238" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="avatar_public_id">
+      <rect y="246" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="262" class="field mono">avatar_public_id</text>
+      <text x="184" y="262" class="type mono">text</text>
+      <text x="339" y="262" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="cover_image_public_id">
+      <text x="18" y="286" class="field mono">cover_image_public_id</text>
+      <text x="184" y="286" class="type mono">text</text>
+      <text x="339" y="286" class="nullability mono">Yes</text>
+    </g>
+    <path d="M0 294H390" stroke="#dce5ec"/>
+    <text x="18" y="315" class="note">Defaults: id = gen_random_uuid(), password_hash = &#x27;&#x27;</text>
+    <rect width="390" height="328" rx="11" fill="none" stroke="#c5d2dc"/>
+  </g>
+  <g id="posts" transform="translate(1008 345)" aria-label="posts table">
+    <rect width="390" height="400" rx="11" fill="#fff"/>
+    <path d="M11 0H379a11 11 0 0 1 11 11V48H0V11A11 11 0 0 1 11 0Z" fill="#19354c"/>
+    <text x="18" y="31" class="table-name mono">posts</text>
+    <path d="M0 48H390V78H0Z" fill="#e9eff4"/>
+    <text x="18" y="67" class="column-head">COLUMN</text>
+    <text x="184" y="67" class="column-head">TYPE</text>
+    <text x="284" y="67" class="column-head">KEY</text>
+    <text x="339" y="67" class="column-head">NULL?</text>
+    <g data-column="id">
+      <text x="18" y="94" class="field mono">id</text>
+      <text x="184" y="94" class="type mono">serial</text>
+      <text x="284" y="94" class="key mono">PK</text>
+      <text x="339" y="94" class="nullability mono">No</text>
+    </g>
+    <g data-column="text">
+      <rect y="102" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="118" class="field mono">text</text>
+      <text x="184" y="118" class="type mono">text</text>
+      <text x="339" y="118" class="nullability mono">No</text>
+    </g>
+    <g data-column="author">
+      <text x="18" y="142" class="field mono">author</text>
+      <text x="184" y="142" class="type mono">text</text>
+      <text x="339" y="142" class="nullability mono">No</text>
+    </g>
+    <g data-column="initials">
+      <rect y="150" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="166" class="field mono">initials</text>
+      <text x="184" y="166" class="type mono">text</text>
+      <text x="339" y="166" class="nullability mono">No</text>
+    </g>
+    <g data-column="avatar">
+      <text x="18" y="190" class="field mono">avatar</text>
+      <text x="184" y="190" class="type mono">text</text>
+      <text x="339" y="190" class="nullability mono">No</text>
+    </g>
+    <g data-column="time">
+      <rect y="198" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="214" class="field mono">time</text>
+      <text x="184" y="214" class="type mono">text</text>
+      <text x="339" y="214" class="nullability mono">No</text>
+    </g>
+    <g data-column="likes">
+      <text x="18" y="238" class="field mono">likes</text>
+      <text x="184" y="238" class="type mono">integer</text>
+      <text x="339" y="238" class="nullability mono">No</text>
+    </g>
+    <g data-column="comments">
+      <rect y="246" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="262" class="field mono">comments</text>
+      <text x="184" y="262" class="type mono">integer</text>
+      <text x="339" y="262" class="nullability mono">No</text>
+    </g>
+    <g data-column="shares">
+      <text x="18" y="286" class="field mono">shares</text>
+      <text x="184" y="286" class="type mono">integer</text>
+      <text x="339" y="286" class="nullability mono">No</text>
+    </g>
+    <g data-column="media">
+      <rect y="294" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="310" class="field mono">media</text>
+      <text x="184" y="310" class="type mono">text</text>
+      <text x="339" y="310" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="photo_key">
+      <text x="18" y="334" class="field mono">photo_key</text>
+      <text x="184" y="334" class="type mono">text</text>
+      <text x="339" y="334" class="nullability mono">Yes</text>
+    </g>
+    <g data-column="user_id">
+      <rect y="342" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="358" class="field mono">user_id</text>
+      <text x="184" y="358" class="type mono">uuid</text>
+      <text x="284" y="358" class="key mono">FK</text>
+      <text x="339" y="358" class="nullability mono">No</text>
+    </g>
+    <path d="M0 366H390" stroke="#dce5ec"/>
+    <text x="18" y="387" class="note">Defaults: likes, comments, and shares = 0</text>
+    <rect width="390" height="400" rx="11" fill="none" stroke="#c5d2dc"/>
+  </g>
+  <g id="likes" transform="translate(530 146)" aria-label="likes table">
+    <rect width="390" height="160" rx="11" fill="#fff"/>
+    <path d="M11 0H379a11 11 0 0 1 11 11V48H0V11A11 11 0 0 1 11 0Z" fill="#19354c"/>
+    <text x="18" y="31" class="table-name mono">likes</text>
+    <path d="M0 48H390V78H0Z" fill="#e9eff4"/>
+    <text x="18" y="67" class="column-head">COLUMN</text>
+    <text x="184" y="67" class="column-head">TYPE</text>
+    <text x="284" y="67" class="column-head">KEY</text>
+    <text x="339" y="67" class="column-head">NULL?</text>
+    <g data-column="post_id">
+      <text x="18" y="94" class="field mono">post_id</text>
+      <text x="184" y="94" class="type mono">integer</text>
+      <text x="284" y="94" class="key mono">PK/FK</text>
+      <text x="339" y="94" class="nullability mono">No</text>
+    </g>
+    <g data-column="user_id">
+      <rect y="102" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="118" class="field mono">user_id</text>
+      <text x="184" y="118" class="type mono">uuid</text>
+      <text x="284" y="118" class="key mono">PK/FK</text>
+      <text x="339" y="118" class="nullability mono">No</text>
+    </g>
+    <path d="M0 126H390" stroke="#dce5ec"/>
+    <text x="18" y="147" class="note">Composite PK: (post_id, user_id)</text>
+    <rect width="390" height="160" rx="11" fill="none" stroke="#c5d2dc"/>
+  </g>
+  <g id="comments" transform="translate(530 680)" aria-label="comments table">
+    <rect width="390" height="252" rx="11" fill="#fff"/>
+    <path d="M11 0H379a11 11 0 0 1 11 11V48H0V11A11 11 0 0 1 11 0Z" fill="#19354c"/>
+    <text x="18" y="31" class="table-name mono">comments</text>
+    <path d="M0 48H390V78H0Z" fill="#e9eff4"/>
+    <text x="18" y="67" class="column-head">COLUMN</text>
+    <text x="184" y="67" class="column-head">TYPE</text>
+    <text x="284" y="67" class="column-head">KEY</text>
+    <text x="339" y="67" class="column-head">NULL?</text>
+    <g data-column="id">
+      <text x="18" y="94" class="field mono">id</text>
+      <text x="184" y="94" class="type mono">serial</text>
+      <text x="284" y="94" class="key mono">PK</text>
+      <text x="339" y="94" class="nullability mono">No</text>
+    </g>
+    <g data-column="text">
+      <rect y="102" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="118" class="field mono">text</text>
+      <text x="184" y="118" class="type mono">text</text>
+      <text x="339" y="118" class="nullability mono">No</text>
+    </g>
+    <g data-column="user_id">
+      <text x="18" y="142" class="field mono">user_id</text>
+      <text x="184" y="142" class="type mono">uuid</text>
+      <text x="284" y="142" class="key mono">FK</text>
+      <text x="339" y="142" class="nullability mono">No</text>
+    </g>
+    <g data-column="post_id">
+      <rect y="150" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="166" class="field mono">post_id</text>
+      <text x="184" y="166" class="type mono">integer</text>
+      <text x="284" y="166" class="key mono">FK</text>
+      <text x="339" y="166" class="nullability mono">No</text>
+    </g>
+    <g data-column="created_at">
+      <text x="18" y="190" class="field mono">created_at</text>
+      <text x="184" y="190" class="type mono">timestamptz</text>
+      <text x="339" y="190" class="nullability mono">No</text>
+    </g>
+    <path d="M0 198H390" stroke="#dce5ec"/>
+    <text x="18" y="219" class="note">Default: created_at = now()</text>
+    <text x="18" y="239" class="note">Index: (post_id, created_at, id)</text>
+    <rect width="390" height="252" rx="11" fill="none" stroke="#c5d2dc"/>
+  </g>
+  <g id="follows" transform="translate(52 751)" aria-label="follows table">
+    <rect width="390" height="180" rx="11" fill="#fff"/>
+    <path d="M11 0H379a11 11 0 0 1 11 11V48H0V11A11 11 0 0 1 11 0Z" fill="#19354c"/>
+    <text x="18" y="31" class="table-name mono">follows</text>
+    <path d="M0 48H390V78H0Z" fill="#e9eff4"/>
+    <text x="18" y="67" class="column-head">COLUMN</text>
+    <text x="184" y="67" class="column-head">TYPE</text>
+    <text x="284" y="67" class="column-head">KEY</text>
+    <text x="339" y="67" class="column-head">NULL?</text>
+    <g data-column="follower_id">
+      <text x="18" y="94" class="field mono">follower_id</text>
+      <text x="184" y="94" class="type mono">uuid</text>
+      <text x="284" y="94" class="key mono">PK/FK</text>
+      <text x="339" y="94" class="nullability mono">No</text>
+    </g>
+    <g data-column="following_id">
+      <rect y="102" width="390" height="24" fill="#f6f8fa"/>
+      <text x="18" y="118" class="field mono">following_id</text>
+      <text x="184" y="118" class="type mono">uuid</text>
+      <text x="284" y="118" class="key mono">PK/FK</text>
+      <text x="339" y="118" class="nullability mono">No</text>
+    </g>
+    <path d="M0 126H390" stroke="#dce5ec"/>
+    <text x="18" y="147" class="note">Composite PK: (follower_id, following_id)</text>
+    <text x="18" y="167" class="note">Index: (following_id, follower_id) · Check: no self-follow</text>
+    <rect width="390" height="180" rx="11" fill="none" stroke="#c5d2dc"/>
+  </g>
+  <g aria-label="Diagram legend">
+    <path d="M52 947H1398" stroke="#cdd9e2"/>
+    <text x="52" y="975" class="legend">PK · Primary key</text>
+    <text x="181" y="975" class="legend">FK · Foreign key</text>
+    <text x="310" y="975" class="legend">UQ · Unique</text>
+    <path class="edge" d="M480 970H524"/>
+    <text x="537" y="975" class="legend">1 parent → 0..* children</text>
+    <path class="edge cascade" d="M762 970H806"/>
+    <text x="819" y="975" class="legend">ON DELETE CASCADE</text>
+    <text x="1398" y="975" class="legend mono" text-anchor="end">db/schema.ts</text>
+  </g>
+</svg>
