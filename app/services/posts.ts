@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../../db";
-import { posts, users, type Post, type PostWithLike } from "../../db/schema";
+import { follows, posts, users, type Post, type PostWithLike } from "../../db/schema";
 
 function likedByUser(userId?: string) {
   return userId
@@ -8,8 +8,22 @@ function likedByUser(userId?: string) {
     : sql<boolean>`false`.as("liked_by_user");
 }
 
-export const getPosts = async (userId?: string): Promise<PostWithLike[]> => {
-  const result = await getDb().query.posts.findMany({
+export const getPosts = async (
+  userId?: string,
+  feed: "all" | "following" = "all",
+): Promise<PostWithLike[]> => {
+  if (feed === "following" && !userId) return [];
+
+  const db = getDb();
+  const followedAuthors = feed === "following" && userId
+    ? db.select({ id: follows.followingId })
+      .from(follows)
+      .where(eq(follows.followerId, userId))
+    : undefined;
+
+  const result = await db.query.posts.findMany({
+    where: followedAuthors ? inArray(posts.userId, followedAuthors) : undefined,
+    orderBy: followedAuthors ? [desc(posts.id)] : undefined,
     with: { user: { columns: { name: true, avatarUrl: true } } },
     extras: { likedByUser: likedByUser(userId) },
   });
