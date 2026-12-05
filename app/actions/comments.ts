@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { addComment } from "../services/comments";
+import { addComment, InvalidParentCommentError } from "../services/comments";
 import { getPostById } from "../services/posts";
 import { getCurrentUser } from "../services/session";
 
@@ -17,6 +17,16 @@ export async function createComment(
   const postId = typeof postIdValue === "string" ? Number(postIdValue) : NaN;
   if (!Number.isSafeInteger(postId) || postId <= 0 || postId > 2147483647) {
     return { error: "Invalid post ID.", success: false };
+  }
+
+  const parentValue = formData.get("parentCommentId");
+  let parentCommentId: number | undefined;
+  if (parentValue !== null) {
+    const id = typeof parentValue === "string" && /^\d+$/.test(parentValue) ? Number(parentValue) : NaN;
+    if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) {
+      return { error: "Invalid parent comment ID.", success: false };
+    }
+    parentCommentId = id;
   }
 
   const value = formData.get("text");
@@ -38,10 +48,13 @@ export async function createComment(
     }
 
     // Identity comes from the session, never from submitted form fields.
-    const comment = await addComment({ postId, userId: user.id, text });
+    const comment = await addComment({ postId, userId: user.id, text, parentCommentId });
     commentResult = comment;
-  } catch {
-    return { error: "Could not save your comment. Please try again.", success: false };
+  } catch (error) {
+    if (error instanceof InvalidParentCommentError) {
+      return { error: error.message, success: false };
+    }
+    return { error: `Could not save your ${parentCommentId === undefined ? "comment" : "reply"}. Please try again.`, success: false };
   }
 
   revalidatePath(`/posts/${postId}`);

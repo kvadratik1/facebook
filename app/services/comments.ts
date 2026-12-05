@@ -36,6 +36,12 @@ export class InvalidCommentCursorError extends Error {
   }
 }
 
+export class InvalidParentCommentError extends Error {
+  constructor() {
+    super("Replies must be posted under a top-level comment on this post.");
+  }
+}
+
 function readCursor(value: string, postId: number, parentCommentId?: number): CommentCursor {
   try {
     if (typeof value !== "string" || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) {
@@ -168,12 +174,18 @@ export async function getComments({
 }
 
 // The caller must obtain userId from the authenticated server session.
-export async function addComment({ postId, userId, text }: {
+export async function addComment({ postId, userId, text, parentCommentId }: {
   postId: number;
   userId: string;
   text: string;
+  parentCommentId?: number;
 }): Promise<Comment> {
   validatePostId(postId);
+  if (parentCommentId !== undefined && (
+    !Number.isSafeInteger(parentCommentId) || parentCommentId <= 0 || parentCommentId > 2147483647
+  )) {
+    throw new InvalidParentCommentError();
+  }
   if (typeof text !== "string" || text.trim().length < 1 || text.trim().length > 1000) {
     throw new Error("Comment must contain 1–1,000 characters.");
   }
@@ -181,29 +193,36 @@ export async function addComment({ postId, userId, text }: {
     throw new Error("Invalid user ID.");
   }
 
-  // A single statement works with Neon HTTP and rolls back both changes on failure.
-  // Foreign keys enforce that both the post and the user exist.
+  const parentId = parentCommentId ?? null;
+  // Validate the parent, insert the comment, and update the count in one statement.
   const result = await getDb().execute<{
     id: number;
     text: string;
     userId: string;
     postId: number;
+    parentCommentId: number | null;
     createdAt: string;
   }>(sql`
     with inserted as (
-      insert into comments (post_id, user_id, text)
-      values (${postId}, ${userId}::uuid, ${text.trim()})
-      returning id, text, user_id, post_id, created_at
+      insert into comments (post_id, user_id, text, parent_comment_id)
+      select ${postId}::integer, ${userId}::uuid, ${text.trim()}, ${parentId}::integer
+      where ${parentId}::integer is null or exists (
+        select 1 from comments
+        where id = ${parentId} and post_id = ${postId} and parent_comment_id is null
+      )
+      returning id, text, user_id, post_id, parent_comment_id, created_at
     ), updated as (
       update posts set comments = posts.comments + 1
       from inserted where posts.id = inserted.post_id
       returning posts.id
     )
     select inserted.id, inserted.text, inserted.user_id as "userId",
-      inserted.post_id as "postId", inserted.created_at as "createdAt"
+      inserted.post_id as "postId", inserted.parent_comment_id as "parentCommentId",
+      inserted.created_at as "createdAt"
     from inserted inner join updated on updated.id = inserted.post_id
   `);
   const comment = result.rows[0];
+  if (!comment && parentCommentId !== undefined) throw new InvalidParentCommentError();
   if (!comment) throw new Error("Could not create comment.");
-  return { ...comment, parentCommentId: null, createdAt: new Date(comment.createdAt) };
+  return { ...comment, createdAt: new Date(comment.createdAt) };
 }

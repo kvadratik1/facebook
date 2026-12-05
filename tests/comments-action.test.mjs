@@ -2,17 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTypescript } from './load-typescript.mjs';
 
-function setup({ guest = false, missing = false, fail = false } = {}) {
+class InvalidParentCommentError extends Error {}
+
+function setup({ guest = false, missing = false, fail = false, invalidParent = false } = {}) {
   const saves = [], refreshed = [];
   const { createComment } = loadTypescript('app/actions/comments.ts', {
     'next/cache': { revalidatePath: path => refreshed.push(path) },
     'next/navigation': { redirect: path => { throw new Error(`redirect:${path}`); } },
-    '../services/session': { getCurrentUser: async () => guest ? null : { id: 'session-user' } },
+    '../services/session': { getCurrentUser: async () => guest ? null : { id: 'session-user', name: 'Test User', avatarUrl: null } },
     '../services/posts': { getPostById: async () => missing ? undefined : { userId: 'post-owner' } },
-    '../services/comments': { addComment: async value => {
-      if (fail) throw new Error('Private database error');
-      saves.push(value);
-    } },
+    '../services/comments': {
+      InvalidParentCommentError,
+      addComment: async value => {
+        if (fail) throw new Error('Private database error');
+        if (invalidParent) throw new InvalidParentCommentError('Invalid thread.');
+        saves.push(value);
+        return { ...value, id: 8, parentCommentId: value.parentCommentId ?? null };
+      },
+    },
   });
   return { run: data => createComment({ error: '', success: false }, data), saves, refreshed };
 }
@@ -51,9 +58,35 @@ test('missing posts and database errors return safe errors without revalidation'
 });
 test('success uses session identity, trims text, and refreshes the correct pages', async () => {
   const context = setup();
-  assert.deepEqual(await context.run(form()), { error: '', success: true });
-  assert.deepEqual(context.saves, [{ postId: 42, userId: 'session-user', text: 'Hello' }]);
+  assert.deepEqual(await context.run(form()), { error: '', success: true, comment: {
+    id: 8, postId: 42, userId: 'session-user', text: 'Hello', parentCommentId: null,
+    author: 'Test User', authorAvatarUrl: null,
+  } });
+  assert.deepEqual(context.saves, [{ postId: 42, userId: 'session-user', text: 'Hello', parentCommentId: undefined }]);
   assert.deepEqual(context.refreshed, ['/posts/42', '/stream', '/users/post-owner']);
+});
+test('replies use the parent ID and return the saved reply', async () => {
+  const context = setup();
+  const data = form();
+  data.set('parentCommentId', '12');
+  const result = await context.run(data);
+  assert.equal(result.success, true);
+  assert.equal(result.comment.parentCommentId, 12);
+  assert.deepEqual(context.saves, [{ postId: 42, userId: 'session-user', text: 'Hello', parentCommentId: 12 }]);
+});
+test('invalid parent IDs and unavailable threads are rejected', async () => {
+  const context = setup();
+  for (const parentId of ['', '0', '-1', '1e2', '2147483648']) {
+    const data = form();
+    data.set('parentCommentId', parentId);
+    assert.deepEqual(await context.run(data), { error: 'Invalid parent comment ID.', success: false });
+  }
+  assert.deepEqual(context.saves, []);
+  const data = form();
+  data.set('parentCommentId', '12');
+  const invalidThread = setup({ invalidParent: true });
+  assert.deepEqual(await invalidThread.run(data), { error: 'Invalid thread.', success: false });
+  assert.deepEqual(invalidThread.refreshed, []);
 });
 test('one-character and 1000-character comments are accepted', async () => {
   for (const text of ['x', 'x'.repeat(1000)]) {

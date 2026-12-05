@@ -128,6 +128,16 @@ test('comment SQL: pagination, foreign keys, atomicity and concurrent submission
     await assert.rejects(addComment({ postId, userId, text: 'Must roll back' }));
     const [verified] = await client`select comments, (select count(*)::int from comments where post_id=${postId}) as actual from posts where id=${postId}`;
     assert.deepEqual(verified, { comments: 24, actual: 24 });
+
+    const parentCommentId = exact.comments[0].id;
+    const reply = await addComment({ postId: exactPost.id, userId, text: 'A reply', parentCommentId });
+    assert.equal(reply.parentCommentId, parentCommentId);
+    assert.deepEqual((await getCommentBatch({ postId: exactPost.id, parentCommentId })).comments.map(row => row.id), [reply.id]);
+    await assert.rejects(addComment({ postId, userId, text: 'Cross-post reply', parentCommentId }), /top-level comment on this post/);
+    await assert.rejects(addComment({ postId: exactPost.id, userId, text: 'Nested reply', parentCommentId: reply.id }), /top-level comment on this post/);
+    await assert.rejects(addComment({ postId: exactPost.id, userId, text: 'Missing parent', parentCommentId: 2147483647 }), /top-level comment on this post/);
+    const [replyCounter] = await client`select comments from posts where id=${exactPost.id}`;
+    assert.equal(replyCounter.comments, 15);
   } finally {
     for (const connection of connections) connection.release();
     if (pool) await pool.end();
